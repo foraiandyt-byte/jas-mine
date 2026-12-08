@@ -1,4 +1,4 @@
-# Meri jaan
+# flowers
 
 This project is for all those coders who want to recieve a flower from someone or wants to give
 
