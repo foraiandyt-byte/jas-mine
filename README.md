@@ -1,7 +1,7 @@
 # flowers
 
 This project is for all those coders who want to recieve a flower from someone or wants to give
-
+this is made using claude, so dont give me the creds, give to claude :)
 
 ## Deployment
 
