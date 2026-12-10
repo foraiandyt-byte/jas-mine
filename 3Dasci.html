@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D ASCII Flower</title>
+<meta name="claude:search" content="A colorful 3D ASCII art flower on a black background. A real 3D flower with layered curved petals, glowing stamens, stem and leaves is rendered with WebGL and converted live into thousands of colored text characters. It blooms open and closed, and you can drag to rotate, scroll to zoom and click to change its color. Also known as a text-mode 3D flower or ASCII shader.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:#000}
+html,body{height:100%;margin:0;background:#000;overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+.hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 12px);text-align:center;color:#888;font:12px ui-monospace,Menlo,Consolas,monospace;pointer-events:none;padding:0 16px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint">scroll to zoom · click to recolor and re-bloom</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+  var glc=document.createElement('canvas'),oc=document.createElement('canvas'),o=oc.getContext('2d',{willReadFrequently:true});
+  var RAMP=" .`'^,:;-~+=*i!l1tfjrxnuvczXYUJCLQ0OZmwqpdbkhao#MW&8%B@$";
+  var scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,100);
+  var ren=new THREE.WebGLRenderer({canvas:glc,antialias:true,preserveDrawingBuffer:true});
+  ren.setPixelRatio(1);ren.setClearColor(0x000000);
+  ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;
+  ren.outputEncoding=THREE.sRGBEncoding;
+
+  var PAL=[[330,.85,.6],[275,.8,.62],[18,.95,.58],[200,.85,.6],[48,.95,.58],[350,.9,.55]],pi=0;
+  function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+  function ease(x){x=clamp(x,0,1);return x*x*(3-2*x)}
+
+  function petalGeo(L,Wd,curl){
+    var g=new THREE.PlaneGeometry(1,1,6,12),p=g.attributes.position,c=new Float32Array(p.count*3);
+    for(var i=0;i<p.count;i++){
+      var u=p.getX(i)+.5,t=p.getY(i)+.5;
+      var w=Wd*Math.pow(Math.sin(Math.PI*Math.pow(t,.7)),.8)+.0001;
+      var x=(u-.5)*2*w,y=t*L;
+      var z=curl*L*t*t*.5-x*x*1.3+Math.sin(t*9+u*3)*.012*L*t;
+      p.setXYZ(i,x,y,z);
+      var k=.3+.7*Math.pow(t,.8);
+      c[i*3]=c[i*3+1]=c[i*3+2]=k;
+    }
+    g.setAttribute('color',new THREE.BufferAttribute(c,3));
+    g.computeVertexNormals();return g;
+  }
+  var petalMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.45,metalness:.05});
+  var leafMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.6,color:new THREE.Color().setHSL(.34,.7,.38)});
+
+  var head=new THREE.Group();scene.add(head);
+  var LAY=[{n:5,L:1,W:.32,o:.3,c:.5},{n:7,L:1.6,W:.45,o:.65,c:.7},{n:9,L:2.1,W:.55,o:1,c:.9},{n:11,L:2.5,W:.62,o:1.38,c:1}];
+  var petals=[];
+  LAY.forEach(function(ly,i){
+    var g=petalGeo(ly.L,ly.W,ly.c);
+    for(var j=0;j<ly.n;j++){
+      var piv=new THREE.Object3D(),tilt=new THREE.Object3D();
+      piv.rotation.y=j/ly.n*6.2832+i*.55+Math.random()*.12;
+      var m=new THREE.Mesh(g,petalMat),s=.92+Math.random()*.16;
+      m.scale.set(s,s,s);tilt.add(m);piv.add(tilt);head.add(piv);
+      petals.push({tilt:tilt,i:i,j:j,o:ly.o});
+    }
+  });
+  var sg=petalGeo(.9,.25,.3);
+  for(var s=0;s<5;s++){
+    var sp=new THREE.Object3D(),st=new THREE.Object3D();
+    sp.rotation.y=s/5*6.2832+.3;st.rotation.x=2.1;
+    st.add(new THREE.Mesh(sg,leafMat));sp.add(st);sp.position.y=-.05;head.add(sp);
+  }
+  var stam=new THREE.Group();head.add(stam);
+  var core=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),new THREE.MeshStandardMaterial({color:0xffb020,emissive:0xff8000,emissiveIntensity:.8}));
+  core.position.y=.1;stam.add(core);
+  var NA=44,an=new THREE.InstancedMesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshStandardMaterial({color:0xffe066,emissive:0xffb000,emissiveIntensity:.9}),NA);
+  var lp=[],dm=new THREE.Object3D();
+  for(var k=0;k<NA;k++){
+    var a=k*2.39996,r=.12+Math.sqrt(k/NA)*.55,h=.5+Math.random()*.55;
+    var px=Math.cos(a)*r,pz=Math.sin(a)*r;
+    dm.position.set(px,h,pz);dm.updateMatrix();an.setMatrixAt(k,dm.matrix);
+    lp.push(0,.05,0,px,h,pz);
+  }
+  stam.add(an);
+  var lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));
+  stam.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xffd24d})));
+
+  var cc=document.createElement('canvas');cc.width=cc.height=128;
+  var cx=cc.getContext('2d'),gr=cx.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.4,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');
+  cx.fillStyle=gr;cx.fillRect(0,0,128,128);
+  var glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cc),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
+  glow.scale.set(7,7,1);glow.position.y=.6;head.add(glow);
+
+  var curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-6.2,0),new THREE.Vector3(.5,-4.2,.25),new THREE.Vector3(-.35,-2.2,-.15),new THREE.Vector3(0,-.12,0)]);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve,40,.11,8),new THREE.MeshStandardMaterial({color:0x2f9e4a,roughness:.6})));
+  var lgeo=petalGeo(2.3,.7,.6);
+  [[.3,0],[.58,3.3]].forEach(function(d){
+    var pv=new THREE.Object3D(),tl=new THREE.Object3D();
+    pv.position.copy(curve.getPoint(d[0]));pv.rotation.y=d[1];tl.rotation.x=1.15;
+    tl.add(new THREE.Mesh(lgeo,leafMat));pv.add(tl);scene.add(pv);
+  });
+
+  scene.add(new THREE.AmbientLight(0x404060,.8));
+  var dl=new THREE.DirectionalLight(0xffffff,1.1);dl.position.set(3,6,4);scene.add(dl);
+  var rim=new THREE.PointLight(0x4466ff,1.4,25);rim.position.set(-5,2,-5);scene.add(rim);
+  var warm=new THREE.PointLight(0xff9040,1.6,12);warm.position.set(0,1.2,0);scene.add(warm);
+
+  var NP=140,pp=new Float32Array(NP*3),pv2=[];
+  for(var q=0;q<NP;q++){pp.set([(Math.random()-.5)*8,Math.random()*9-4,(Math.random()-.5)*8],q*3);pv2.push(.2+Math.random()*.5)}
+  var pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
+  scene.add(new THREE.Points(pg,new THREE.PointsMaterial({color:0xffe9a8,size:.14,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false})));
+
+  function recolor(){
+    var p=PAL[pi%PAL.length],c=new THREE.Color().setHSL(p[0]/360,p[1],p[2]);
+    petalMat.color.copy(c);petalMat.emissive.setHSL(p[0]/360,p[1],.1);
+    glow.material.color.copy(c);
+    rim.color.setHSL(((p[0]+180)%360)/360,.8,.6);
+  }
+  recolor();
+
+  var W,H,dpr,FS,CW,CH,cols,rows;
+  var th=.6,ph=1.2,zoom=1,rb=11,drag=false,mv=0,lx=0,ly=0,T=new THREE.Vector3(0,-1.4,0),tt=0,last=0;
+  function resize(){
+    dpr=Math.min(window.devicePixelRatio||1,2);
+    W=innerWidth;H=innerHeight;
+    FS=W<600?8:Math.max(9,Math.round(W/200));
+    cv.width=W*dpr;cv.height=H*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.font=FS+'px ui-monospace,Menlo,Consolas,monospace';
+    ctx.textBaseline='top';
+    CW=ctx.measureText('M').width;CH=FS*1.12;
+    cols=Math.floor(W/CW);rows=Math.floor(H/CH);
+    oc.width=cols;oc.height=rows;
+    ren.setSize(cols,rows,false);
+    cam.aspect=W/H;cam.updateProjectionMatrix();
+    rb=Math.max(11,5.8/(W/H)/.8284);
+  }
+  addEventListener('resize',resize);resize();
+  cv.addEventListener('click',function(){pi++;recolor();tt=0});
+  cv.addEventListener('wheel',function(e){e.preventDefault();zoom=clamp(zoom*(1+e.deltaY*.001),.45,1.6)},{passive:false});
+
+  var buckets=[];for(var bi=0;bi<216;bi++)buckets.push([]);
+  var clock=new THREE.Clock();
+  function loop(ts){
+    requestAnimationFrame(loop);
+    if(ts-last<30)return;last=ts;
+    var dt=Math.min(clock.getDelta(),.1);tt+=dt;
+    var b=ease(.5-.62*Math.cos(tt*6.2832/16));
+    petals.forEach(function(p){
+      var o2=ease((b-(3-p.i)*.12)/.6);
+      p.tilt.rotation.x=.08+p.o*o2+Math.sin(tt*1.2+p.j+p.i)*.02;
+    });
+    var sc=.4+.6*b;stam.scale.set(sc,.6+.4*b,sc);
+    glow.material.opacity=.12+.3*b;
+    head.rotation.x=Math.sin(tt*.6)*.06;head.rotation.z=Math.cos(tt*.45)*.05;
+    var pa=pg.attributes.position;
+    for(var i=0;i<NP;i++){
+      var y=pa.getY(i)+pv2[i]*dt;if(y>5)y=-4;
+      pa.setY(i,y);pa.setX(i,pa.getX(i)+Math.sin(tt+i)*.003);
+    }
+    pa.needsUpdate=true;
+    var r=rb*zoom;
+    cam.position.set(T.x+r*Math.sin(ph)*Math.sin(th),T.y+r*Math.cos(ph),T.z+r*Math.sin(ph)*Math.cos(th));
+    cam.lookAt(T);
+    ren.render(scene,cam);
+    o.drawImage(glc,0,0,cols,rows);
+    var d=o.getImageData(0,0,cols,rows).data,x,y2,i2,R,G,B,m,lum,sc2,idx,qi,q2;
+    for(q2=0;q2<216;q2++)buckets[q2].length=0;
+    for(y2=0;y2<rows;y2++)for(x=0;x<cols;x++){
+      i2=(y2*cols+x)*4;R=d[i2];G=d[i2+1];B=d[i2+2];
+      m=R>G?(R>B?R:B):(G>B?G:B);
+      if(m<14)continue;
+      lum=Math.min(1,(.3*R+.59*G+.11*B)/255*1.5);
+      idx=Math.floor(Math.pow(lum,.75)*(RAMP.length-1));
+      if(idx<1)idx=1;
+      sc2=(80+175*Math.min(1,m/200))/m;
+      qi=Math.min(5,Math.round(R*sc2/51))*36+Math.min(5,Math.round(G*sc2/51))*6+Math.min(5,Math.round(B*sc2/51));
+      buckets[qi].push(y2*cols+x,idx);
+    }
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+    for(q2=0;q2<216;q2++){
+      var bk=buckets[q2];if(!bk.length)continue;
+      ctx.fillStyle='rgb('+(Math.floor(q2/36)*51)+','+(Math.floor(q2/6)%6*51)+','+(q2%6*51)+')';
+      for(var j=0;j<bk.length;j+=2){
+        var cell=bk[j],yy=(cell/cols)|0;
+        ctx.fillText(RAMP.charAt(bk[j+1]),(cell-yy*cols)*CW,yy*CH);
+      }
+    }
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
