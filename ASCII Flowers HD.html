@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Flowers HD</title>
+<meta name="claude:search" content="A high-definition colorful ASCII art animation of blooming flowers on a black background. A hidden scene is rendered and converted into thousands of tiny colored text characters, so petals, seeds, stems and leaves look shaded and detailed. Flowers sway and rotate, pollen floats up, and clicking plants a new flower. Also known as a text-mode flower garden or ASCII art screensaver.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:#000}
+html,body{height:100%;margin:0;background:#000;overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 12px);text-align:center;color:#888;font:12px ui-monospace,Menlo,Consolas,monospace;pointer-events:none;padding:0 16px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint">hover to make them bloom · click to plant a flower</div>
+<script>
+(function(){
+  var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+  var oc=document.createElement('canvas'),o=oc.getContext('2d',{willReadFrequently:true});
+  var RAMP=" .`'^,:;-~+=*i!l1tfjrxnuvczXYUJCLQ0OZmwqpdbkhao#MW&8%B@$";
+  var W,H,dpr,FS,CW,CH,cols,rows,U,t=0,last=0,ptr=null,pollen=[];
+  var HUES=[330,40,280,195,8,55,300,350,160,20],MAXF=9,flowers=[];
+  function mk(fx,fy,fr,hue,n,g){return{fx:fx,fy:fy,fr:fr,hue:hue,n:n,g:g||0,dying:false,ph:Math.random()*6.28,P:300+Math.random()*260,spin:(Math.random()<.5?-1:1)*(.002+Math.random()*.003),rot:Math.random()*6.28}}
+  function plant(fx,fy,g){return mk(fx,fy,.055+Math.random()*.085,(HUES[Math.floor(Math.random()*HUES.length)]+Math.random()*20)%360,8+Math.floor(Math.random()*9),g)}
+  flowers.push(mk(.5,.46,.13,330,12,0));
+  function free(fx,fy,fr){return flowers.every(function(f){return f.dying||Math.hypot((fx-f.fx)*cols,(fy-f.fy)*U)>(fr+f.fr)*cols*1.3})}
+  function resize(){
+    dpr=Math.min(window.devicePixelRatio||1,2);
+    W=innerWidth;H=innerHeight;
+    FS=W<600?8:Math.max(9,Math.round(W/210));
+    cv.width=W*dpr;cv.height=H*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.font=FS+'px ui-monospace,Menlo,Consolas,monospace';
+    ctx.textBaseline='top';
+    CW=ctx.measureText('M').width;CH=FS*1.12;
+    cols=Math.floor(W/CW);rows=Math.floor(H/CH);
+    oc.width=cols;oc.height=rows;
+    U=rows*CH/CW;
+    pollen=[];
+    for(var i=0;i<60;i++)pollen.push({x:Math.random()*cols,y:Math.random()*U,v:.03+Math.random()*.07,p:Math.random()*6.28});
+  }
+  function pt(f,tt){
+    var s=Math.sin(tt*.02+f.ph);
+    var R=f.fr*cols,cx=f.fx*cols+s*R*.12,cy=f.fy*U;
+    return{R:R,cx:cx,cy:cy,s:s};
+  }
+  function stem(f,tt){
+    var g=ease(f.g);if(g<=.01)return;
+    var p=pt(f,tt),bx=f.fx*cols,by=U+2;
+    var ex=bx+(p.cx-bx)*g,ey=by+(p.cy-by)*g;
+    var qx=bx-p.s*p.R*.25,qy=(by+ey)/2;
+    o.strokeStyle='hsl(125,75%,40%)';
+    o.lineWidth=Math.max(1.4,p.R*.1);o.lineCap='round';
+    o.beginPath();o.moveTo(bx,by);o.quadraticCurveTo(qx,qy,ex,ey);o.stroke();
+    [.4,.68].forEach(function(u,k){
+      var a=(1-u)*(1-u),b=2*u*(1-u),c=u*u;
+      var lx=a*bx+b*qx+c*ex,ly=a*by+b*qy+c*ey,dir=k?-1:1;
+      o.save();o.translate(lx,ly);o.rotate(dir*(-.7)+p.s*.15*dir);
+      var gr=o.createLinearGradient(0,0,p.R*.55,0);
+      gr.addColorStop(0,'hsl(130,70%,26%)');gr.addColorStop(1,'hsl(110,80%,48%)');
+      o.fillStyle=gr;o.beginPath();
+      o.ellipse(p.R*.28*g,0,p.R*.3*g,p.R*.1*g,0,0,6.283);o.fill();
+      o.strokeStyle='rgba(200,255,170,.35)';o.lineWidth=.6;
+      o.beginPath();o.moveTo(0,0);o.lineTo(p.R*.55*g,0);o.stroke();
+      o.restore();
+    });
+  }
+  function ease(x){x=Math.max(0,Math.min(1,x));return 1-Math.pow(1-x,3)}
+  function head(f,tt){
+    var g=ease(f.g);if(g<=.01)return;
+    var p=pt(f,tt),near=0;
+    if(ptr){var d=Math.hypot(ptr.x/CW-p.cx,ptr.y/CW-p.cy);near=Math.max(0,1-d/(p.R*2.5))}
+    var R=p.R*g*(1+.04*Math.sin(tt*.03+f.ph)+.22*near);
+    var h=(f.hue+tt*.05)%360;
+    var b=ease(Math.sin(tt*6.2832/f.P+f.ph)*.9+.55);
+    for(var l=0;l<3;l++){
+      var lb=ease((b-l*.2)/.55);
+      var n=f.n,off=f.rot+l*Math.PI/n+tt*f.spin*(l%2?-1:1);
+      var len=R*(1-l*.22)*(.28+.72*lb),wd=len*(.27-l*.02)*(.55+.45*lb);
+      for(var i=0;i<n;i++){
+        o.save();o.translate(p.cx,p.cy);o.rotate(off+i*6.2832/n);
+        var gr=o.createLinearGradient(len*.15,0,len,0);
+        gr.addColorStop(0,'hsl('+h+',90%,'+(22+l*8)+'%)');
+        gr.addColorStop(.6,'hsl('+h+',95%,'+(52+l*7)+'%)');
+        gr.addColorStop(1,'hsl('+((h+20)%360)+',100%,'+(76+l*4)+'%)');
+        o.fillStyle=gr;o.beginPath();
+        o.ellipse(len*.58,0,len*.42,wd,0,0,6.283);o.fill();
+        o.strokeStyle='rgba(255,255,255,.38)';o.lineWidth=.55;
+        o.beginPath();o.moveTo(len*.22,0);o.lineTo(len*.92,0);o.stroke();
+        o.restore();
+      }
+    }
+    var cr=R*.3*(.5+.5*b),gc=o.createRadialGradient(p.cx,p.cy,0,p.cx,p.cy,cr);
+    gc.addColorStop(0,'hsl(38,100%,50%)');gc.addColorStop(1,'hsl(22,90%,18%)');
+    o.fillStyle=gc;o.beginPath();o.arc(p.cx,p.cy,cr,0,6.283);o.fill();
+    for(var k=1;k<=70&&b>.25;k++){
+      var rr=cr*.93*Math.sqrt(k/70),aa=k*2.39996+tt*.004;
+      o.fillStyle='hsl(48,100%,'+(52+26*Math.sin(k*.7+tt*.06))+'%)';
+      o.beginPath();o.arc(p.cx+Math.cos(aa)*rr,p.cy+Math.sin(aa)*rr,Math.max(.35,cr*.065),0,6.283);o.fill();
+    }
+  }
+  var buckets=[];for(var q=0;q<216;q++)buckets.push([]);
+  function frame(ts){
+    requestAnimationFrame(frame);
+    if(ts-last<30)return;last=ts;t++;
+    o.setTransform(1,0,0,1,0,0);o.fillStyle='#000';o.fillRect(0,0,cols,rows);
+    o.setTransform(1,0,0,CW/CH,0,0);
+    flowers.forEach(function(f){f.g+=f.dying?-.02:.012});
+    flowers=flowers.filter(function(f){return !(f.dying&&f.g<=0)});
+    if(t%120===0){
+      var live=flowers.filter(function(f){return !f.dying});
+      var par=live[Math.floor(Math.random()*live.length)];
+      if(par&&par.g>=1){
+        for(var tr=0;tr<14;tr++){
+          var nfr=.05+Math.random()*.06,nx=par.fx+(Math.random()-.5)*.5,ny=.3+Math.random()*.48;
+          if(nx>.06&&nx<.94&&free(nx,ny,nfr)){
+            if(live.length>=MAXF)live[0].dying=true;
+            var nf=plant(nx,ny,0);nf.fr=nfr;flowers.push(nf);break;
+          }
+        }
+      }
+    }
+    var ord=flowers.slice().sort(function(a,b){return b.fr-a.fr});
+    ord.forEach(function(f){stem(f,t)});
+    ord.forEach(function(f){head(f,t)});
+    pollen.forEach(function(p){
+      p.y-=p.v;p.x+=Math.sin(t*.03+p.p)*.05;
+      if(p.y<0){p.y=U;p.x=Math.random()*cols}
+      var a=.35+.4*Math.sin(t*.1+p.p);
+      o.fillStyle='rgba(255,236,170,'+a+')';
+      o.beginPath();o.arc(p.x,p.y,.7,0,6.283);o.fill();
+    });
+    var d=o.getImageData(0,0,cols,rows).data,x,y,i,r,g,b,m,v,sc,idx,qi;
+    for(q=0;q<216;q++)buckets[q].length=0;
+    for(y=0;y<rows;y++)for(x=0;x<cols;x++){
+      i=(y*cols+x)*4;r=d[i];g=d[i+1];b=d[i+2];
+      m=r>g?(r>b?r:b):(g>b?g:b);
+      if(m<18)continue;
+      v=m/255;
+      idx=Math.floor(Math.pow(v,.8)*(RAMP.length-1));
+      if(idx<1)continue;
+      sc=(100+155*v)/m;
+      qi=Math.min(5,Math.round(r*sc/51))*36+Math.min(5,Math.round(g*sc/51))*6+Math.min(5,Math.round(b*sc/51));
+      buckets[qi].push(y*cols+x,idx);
+    }
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+    for(q=0;q<216;q++){
+      var bk=buckets[q];if(!bk.length)continue;
+      ctx.fillStyle='rgb('+(Math.floor(q/36)*51)+','+(Math.floor(q/6)%6*51)+','+(q%6*51)+')';
+      for(var j=0;j<bk.length;j+=2){
+        var cell=bk[j],yy=(cell/cols)|0;
+        ctx.fillText(RAMP.charAt(bk[j+1]),(cell-yy*cols)*CW,yy*CH);
+      }
+    }
+  }
+  addEventListener('pointermove',function(e){ptr={x:e.clientX,y:e.clientY}});
+  addEventListener('pointerdown',function(e){
+    ptr={x:e.clientX,y:e.clientY};
+    flowers.push(plant(e.clientX/W,Math.min(.8,Math.max(.2,e.clientY/H)),0));
+    if(flowers.length>MAXF+1){var od=flowers.find(function(f){return !f.dying});if(od)od.dying=true}
+  });
+  addEventListener('pointerleave',function(){ptr=null});
+  addEventListener('pointerup',function(e){if(e.pointerType==='touch')ptr=null});
+  addEventListener('resize',resize);
+  resize();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
